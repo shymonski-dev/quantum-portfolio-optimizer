@@ -128,3 +128,41 @@ def test_template_script_avoids_inner_html_usage():
     content = template_path.read_text(encoding="utf-8")
 
     assert "innerHTML" not in content
+
+
+def test_optimize_returns_phase_timings_only_when_opted_in(monkeypatch):
+    module = _load_frontend_module()
+    monkeypatch.setattr(
+        module, "fetch_stock_data", lambda *_args, **_kwargs: _sample_prices()
+    )
+    client = module.app.test_client()
+    payload = {
+        "tickers": "AAPL,MSFT",
+        "backend": "local_simulator",
+        "algorithm": "vqe",
+        "warm_start": False,
+        "maxiter": 1,
+        "reps": 1,
+    }
+    timings_expected = {
+        "market_data",
+        "returns_and_covariance",
+        "qubo_build",
+        "backend_setup",
+        "hybrid_solve",
+        "markowitz",
+        "integer_baseline",
+        "request_total",
+    }
+    for flag in (True, "false"):
+        response = client.post("/optimize", json={**payload, "profile": flag})
+        assert response.status_code == 200, response.get_json()
+        result = response.get_json()
+        assert result["success"]
+        if flag is True:
+            timings = result["timings_ms"]
+            assert timings.keys() == timings_expected
+            assert all(np.isfinite(value) and value >= 0 for value in timings.values())
+            assert timings["request_total"] >= max(timings.values())
+        else:
+            assert "timings_ms" not in result
