@@ -7,6 +7,8 @@
 
 A quantum-classical hybrid application for portfolio optimization using Variational Quantum Eigensolver (VQE) and Quantum Approximate Optimization Algorithm (QAOA). Optimized for **2026 IBM Quantum Hardware**, this software supports ISA-compliant execution, AI-enhanced transpilation, ESG constraints, CVaR risk objectives, and integer-constrained classical baselines.
 
+**December 2026 update:** The optimiser now reports phase timings on request. [Measure optimiser runtime](#measure-optimiser-runtime) explains how to run the local VQE and QAOA benchmarks. GitHub Tests passed on Python 3.10–3.12 for this update; live IBM hardware was not retested.
+
 ## Overview
 
 The Quantum Portfolio Optimizer solves the Markowitz portfolio optimization problem by formulating asset allocation as a Quadratic Unconstrained Binary Optimization (QUBO) problem and solving it with hybrid quantum-classical algorithms.
