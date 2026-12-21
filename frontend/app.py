@@ -590,7 +590,7 @@ def optimize():
                     t: round(w * 100, 1)
                     for t, w in zip(tickers, classical_result.allocations)
                 },
-                "success": classical_result.success,
+                "success": bool(classical_result.success),
             },
             "mip_baseline": {
                 "expected_return": round(mip_return * 100, 2)

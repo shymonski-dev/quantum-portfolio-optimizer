@@ -135,6 +135,16 @@ def test_optimize_returns_phase_timings_only_when_opted_in(monkeypatch):
     monkeypatch.setattr(
         module, "fetch_stock_data", lambda *_args, **_kwargs: _sample_prices()
     )
+
+    real_markowitz_baseline = module.markowitz_baseline
+
+    def markowitz_with_numpy_success(*args, **kwargs):
+        result = real_markowitz_baseline(*args, **kwargs)
+        # Reproduce the NumPy boolean returned by SciPy on Python 3.10.
+        result.success = np.bool_(result.success)
+        return result
+
+    monkeypatch.setattr(module, "markowitz_baseline", markowitz_with_numpy_success)
     client = module.app.test_client()
     payload = {
         "tickers": "AAPL,MSFT",
@@ -159,6 +169,7 @@ def test_optimize_returns_phase_timings_only_when_opted_in(monkeypatch):
         assert response.status_code == 200, response.get_json()
         result = response.get_json()
         assert result["success"]
+        assert type(result["classical_baseline"]["success"]) is bool
         if flag is True:
             timings = result["timings_ms"]
             assert timings.keys() == timings_expected
