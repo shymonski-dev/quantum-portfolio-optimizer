@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import combinations
 from math import comb
-from typing import Optional, Sequence, Tuple
 
 import numpy as np
 from scipy import optimize
@@ -25,7 +25,7 @@ def markowitz_baseline(
     expected_returns: Sequence[float],
     covariance: Sequence[Sequence[float]],
     budget: float = 1.0,
-    bounds: Tuple[float, float] = (0.0, 1.0),
+    bounds: tuple[float, float] = (0.0, 1.0),
     risk_aversion: float = 0.5,
     risk_free_rate: float = 0.0,
     tol: float = 1e-9,
@@ -116,7 +116,7 @@ def mip_baseline(
     if num_assets < 1:
         raise ValueError("num_assets must be >= 1.")
 
-    def _solve_subset_qp(selected_indices: list) -> Optional[np.ndarray]:
+    def _solve_subset_qp(selected_indices: list) -> np.ndarray | None:
         k = len(selected_indices)
         mu_sub = mu[selected_indices]
         sigma_sub = sigma[np.ix_(selected_indices, selected_indices)]

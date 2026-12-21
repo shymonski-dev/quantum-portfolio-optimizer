@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import statistics
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 
@@ -19,8 +19,8 @@ from ..core.optimizer_interface import DifferentialEvolutionConfig
 from ..core.qubo_formulation import PortfolioQUBO
 from ..core.vqe_solver import PortfolioVQESolver
 from ..data.sample_datasets import generate_synthetic_dataset
-from ..simulation.provider import get_provider
 from ..simulation.noise_models import simple_depolarising_noise
+from ..simulation.provider import get_provider
 from ..utils.hashing import deterministic_hash
 from ..utils.json_cache import read_json_cache, write_json_cache
 
@@ -33,10 +33,10 @@ class BenchmarkResult:
     optimal_value: float
     evaluations: int
     converged: bool
-    history: List[float]
+    history: list[float]
     optimal_parameters: np.ndarray
-    ansatz_options: Dict
-    cache_metadata: Optional[Dict[str, str]] = None
+    ansatz_options: dict
+    cache_metadata: dict[str, str] | None = None
 
 
 def build_phase2_qubo(
@@ -61,13 +61,13 @@ def build_phase2_qubo(
 
 def benchmark_ansatze(
     qubo: PortfolioQUBO,
-    ansatz_configs: Iterable[Tuple[str, Dict]],
+    ansatz_configs: Iterable[tuple[str, dict]],
     optimizer_factory: Callable[[int], DifferentialEvolutionConfig],
     estimator: object,
-    cache_dir: Optional[Path] = None,
+    cache_dir: Path | None = None,
     use_cache: bool = True,
-) -> List[BenchmarkResult]:
-    results: List[BenchmarkResult] = []
+) -> list[BenchmarkResult]:
+    results: list[BenchmarkResult] = []
     problem = qubo.build()
     num_qubits = problem.num_variables
     qubo_signature = deterministic_hash(
@@ -81,7 +81,7 @@ def benchmark_ansatze(
     for name, options in ansatz_configs:
         opt_config = optimizer_factory(num_qubits)
         cache_key = None
-        cache_metadata: Optional[Dict[str, str]] = None
+        cache_metadata: dict[str, str] | None = None
         if use_cache and cache_dir is not None:
             payload = {
                 "qubo": qubo_signature,
@@ -170,7 +170,7 @@ def make_optimizer_config(num_qubits: int) -> DifferentialEvolutionConfig:
     )
 
 
-def summarize_results(results: List[BenchmarkResult]) -> None:
+def summarize_results(results: list[BenchmarkResult]) -> None:
     print("Ansatz Benchmark Summary")
     for res in results:
         best = min(res.history) if res.history else float("nan")
@@ -194,13 +194,13 @@ def summarize_results(results: List[BenchmarkResult]) -> None:
 
 def analyse_initialisations(
     num_qubits: int = 6, sample_count: int = 64, seed: int = 7
-) -> Dict[str, Dict[str, Dict[str, float]]]:
+) -> dict[str, dict[str, dict[str, float]]]:
     family = generate_ansatz_family(
         num_qubits=num_qubits, include_cyclic=False, include_efficient=False
     )
     circuits = {f"real_{idx}": circuit for idx, circuit in enumerate(family)}
     strategies = ["zeros", "uniform_small", "uniform", "normal"]
-    summary: Dict[str, Dict[str, Dict[str, float]]] = {}
+    summary: dict[str, dict[str, dict[str, float]]] = {}
     for name, circuit in circuits.items():
         stats = evaluate_initialisations(
             circuit, strategies=strategies, sample_count=sample_count, seed=seed
@@ -220,12 +220,12 @@ def energy_from_bitstring(bits: np.ndarray, qubo_problem) -> float:
 def evaluate_noise_levels(
     qubo_problem,
     ansatz_name: str,
-    ansatz_options: Dict,
+    ansatz_options: dict,
     parameters: np.ndarray,
     noise_levels: Iterable[float],
     shots: int = 4096,
     seed: int = 123,
-) -> List[Tuple[float, float]]:
+) -> list[tuple[float, float]]:
     ansatz = get_ansatz(
         ansatz_name, num_qubits=qubo_problem.num_variables, **ansatz_options
     )
@@ -276,7 +276,7 @@ def evaluate_noise_levels(
 
 
 def run_phase2_benchmark(
-    cache_dir: Optional[Path] = None, use_cache: bool = True
+    cache_dir: Path | None = None, use_cache: bool = True
 ) -> None:
     qubo_builder = build_phase2_qubo()
     configs = [
