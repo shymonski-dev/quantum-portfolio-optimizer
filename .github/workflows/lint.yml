@@ -16,6 +16,6 @@ jobs:
           python-version: "3.11"
           cache: "pip"
       - name: Install ruff
-        run: pip install ruff
+        run: pip install ruff==0.15.22
       - name: Run ruff
         run: ruff check src/ tests/ --output-format=github
