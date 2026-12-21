@@ -319,6 +319,35 @@ Two baselines run automatically alongside every quantum optimization:
 
 The MIP baseline gives an honest integer-constrained upper bound for comparison with QAOA's combinatorial objective.
 
+## Measure optimiser runtime
+
+With the project installed in your virtual environment, run:
+
+```bash
+python scripts/benchmark_optimizer.py --runs 3
+python scripts/benchmark_optimizer.py --runs 3 --algorithm qaoa
+```
+
+This exercises the real `POST /optimize` route with seeded synthetic prices
+and the local simulator. It fetches no market data and needs no IBM token.
+It prints individual timings, medians and the Qiskit version. Start with four
+assets; try `--assets 8` before attempting 25. A 25-qubit double-precision
+statevector alone needs about 512 MiB, before copies and other overhead.
+
+To time your normal run, add `"profile": true` to its existing API payload.
+Successful responses then include `timings_ms`; ordinary requests retain their
+existing response shape. The figures separate returns/covariance, problem
+construction, backend setup, the hybrid solve, and both classical baselines.
+The hybrid solve includes classical parameter search and simulation or hardware
+waits; it is not a measurement of QPU execution alone. Request total also
+includes untimed work but excludes JSON serialization and network transport.
+Some phases are not representative in the synthetic benchmark (notably market
+data retrieval). Use the same inputs and settings for comparisons.
+
+The [9/4 matrix multiplication upper bound](https://eccc.weizmann.ac.il/report/2026/281/)
+is an asymptotic arithmetic result, not a measured speed-up for these portfolios.
+This benchmark does not change the solver or replace its linear algebra.
+
 ## Testing
 
 ```bash

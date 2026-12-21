@@ -2,6 +2,7 @@
 
 import os
 import logging
+from time import perf_counter
 from flask import Flask, render_template, request, jsonify
 import numpy as np
 from typing import Any
@@ -78,6 +79,17 @@ def optimize():
             return jsonify(
                 {"error": "Invalid request body. Expected JSON object."}
             ), 400
+        profile = data.get("profile") is True
+        timings_ms: dict[str, float] = {}
+        request_start = perf_counter() if profile else 0.0
+
+        def start_timer() -> float:
+            return perf_counter() if profile else 0.0
+
+        def record_time(name: str, start: float) -> None:
+            if profile:
+                timings_ms[name] = (perf_counter() - start) * 1000
+
         tickers = [
             t.strip().upper()
             for t in data.get("tickers", "AAPL,GOOG,MSFT,AMZN").split(",")
@@ -147,9 +159,12 @@ def optimize():
             logger.info(f"QAOA Settings: layers={qaoa_layers}")
 
         # Fetch market data via OpenBB
+        phase_start = start_timer()
         stock_data = fetch_stock_data(
             tickers, start_date, end_date, provider=data_provider
         )
+
+        record_time("market_data", phase_start)
 
         if stock_data.empty:
             return jsonify(
@@ -157,11 +172,13 @@ def optimize():
             ), 400
 
         # Calculate returns using logarithmic returns (as per research paper)
+        phase_start = start_timer()
         log_returns = calculate_logarithmic_returns(stock_data)
         if log_returns.ndim == 1:
             log_returns = log_returns[:, None]
         mean_returns = np.mean(log_returns, axis=0)
         cov_matrix = np.cov(log_returns, rowvar=False)
+        record_time("returns_and_covariance", phase_start)
         num_assets = len(tickers)
 
         # Scale risk aversion based on slider (0-1) -> (100-10000)
@@ -189,6 +206,7 @@ def optimize():
             esg_weight = 0.0
 
         # Formulate QUBO using PortfolioQUBO
+        phase_start = start_timer()
         qubo_builder = PortfolioQUBO(
             expected_returns=mean_returns,
             covariance=cov_matrix,
@@ -205,6 +223,7 @@ def optimize():
             sectors=sectors,
         )
         qubo = qubo_builder.build()
+        record_time("qubo_build", phase_start)
         total_qubits = num_assets * resolution_qubits
         logger.info(
             f"QUBO built: {num_assets} assets x {resolution_qubits} resolution = {total_qubits} qubits"
@@ -304,7 +323,9 @@ def optimize():
                 "zne_extrapolator": data.get("zne_extrapolator", "linear") or "linear",
             }
 
+        phase_start = start_timer()
         estimator, sampler = get_provider(backend_config)
+        record_time("backend_setup", phase_start)
 
         # Track progress
         progress_data = {"iteration": 0, "best_energy": float("inf")}
@@ -437,7 +458,9 @@ def optimize():
             )
             logger.info(f"Running VQE with {ansatz_type} ansatz, reps={reps}")
 
+        phase_start = start_timer()
         result = solver.solve(qubo)
+        record_time("hybrid_solve", phase_start)
 
         # Interpret solution using decode_bitstring for multi-qubit resolution
         if result.best_bitstring:
@@ -474,6 +497,7 @@ def optimize():
         sharpe_ratio = expected_return / portfolio_risk if portfolio_risk > 0 else 0
 
         # Run classical Markowitz baseline for comparison
+        phase_start = start_timer()
         classical_result = markowitz_baseline(
             expected_returns=mean_returns,
             covariance=cov_matrix,
@@ -481,6 +505,8 @@ def optimize():
             risk_aversion=risk_aversion
             / 10000,  # Scale down to match classical range (0-1)
         )
+
+        record_time("markowitz", phase_start)
 
         # Calculate annualized classical metrics
         classical_return = classical_result.expected_return * 252
@@ -494,6 +520,7 @@ def optimize():
         mip_k = num_assets_select if num_assets_select else max(1, num_assets // 2)
         mip_k = min(mip_k, num_assets)  # clamp
         mip_result = None
+        phase_start = start_timer()
         try:
             mip_result = mip_baseline(
                 expected_returns=mean_returns,
@@ -509,6 +536,9 @@ def optimize():
         except Exception as e:
             logger.warning(f"MIP baseline failed: {e}")
             mip_result = None
+
+        finally:
+            record_time("integer_baseline", phase_start)
 
         # Score solution quality
         quality = score_solution(
@@ -560,7 +590,7 @@ def optimize():
                     t: round(w * 100, 1)
                     for t, w in zip(tickers, classical_result.allocations)
                 },
-                "success": classical_result.success,
+                "success": bool(classical_result.success),
             },
             "mip_baseline": {
                 "expected_return": round(mip_return * 100, 2)
@@ -651,6 +681,11 @@ def optimize():
             }
 
         logger.info(f"Optimization complete: {selected_assets}")
+        if profile:
+            record_time("request_total", request_start)
+            response["timings_ms"] = {
+                key: round(value, 3) for key, value in timings_ms.items()
+            }
         return jsonify(response)
 
     except QuantumPortfolioError as e:
