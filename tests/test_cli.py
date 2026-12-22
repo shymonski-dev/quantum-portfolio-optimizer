@@ -8,9 +8,33 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 from click.testing import CliRunner
 
 import quantum_portfolio_optimizer.cli as cli_module
+
+
+@pytest.mark.parametrize("provider", ["yfinance", "tiingo"])
+def test_cli_honors_configured_data_source(monkeypatch, provider):
+    captured = {}
+    config = {
+        "portfolio": {
+            "tickers": ["AAPL"],
+            "start_date": "2023-01-01",
+            "end_date": "2024-01-01",
+        },
+        "data_source": {"provider": provider},
+    }
+
+    def capture_provider(*_args, **kwargs):
+        captured.update(kwargs)
+        raise RuntimeError("Stop after data source selection")
+
+    monkeypatch.setattr(cli_module, "load_config", lambda _path: config)
+    monkeypatch.setattr(cli_module, "fetch_stock_data", capture_provider)
+    result = CliRunner().invoke(cli_module.cli, ["run"])
+    assert result.exit_code == 1
+    assert captured["provider"] == provider
 
 
 class _DummyQUBO:
