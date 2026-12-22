@@ -54,7 +54,13 @@ def run(config: str, json_output: bool, json_file: str | None) -> None:
                 "Tickers, start_date, and end_date must be defined in the portfolio config."
             )
 
-        stock_data = fetch_stock_data(tickers, start_date, end_date)
+        data_source = config_data.get("data_source", {}) or {}
+        stock_data = fetch_stock_data(
+            tickers,
+            start_date,
+            end_date,
+            provider=data_source.get("provider", "yfinance"),
+        )
         click.echo("Stock data fetched successfully:")
         click.echo(stock_data.head())
 
@@ -294,9 +300,9 @@ def run(config: str, json_output: bool, json_file: str | None) -> None:
                 click.echo(f"  {ticker}: {weight_pct:.2f}%")
 
     except (FileNotFoundError, ValueError, NotImplementedError) as e:
-        click.secho(str(e), fg="red")
+        raise click.ClickException(str(e)) from e
     except Exception as e:  # pragma: no cover - user execution path
-        click.secho(f"An error occurred: {e}", fg="red")
+        raise click.ClickException(f"An error occurred: {e}") from e
 
 
 if __name__ == "__main__":
